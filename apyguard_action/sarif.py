@@ -1,7 +1,6 @@
 """APIScout findings as a SARIF 2.1.0 log, the format GitHub code scanning reads."""
 from __future__ import annotations
 
-import hashlib
 import json
 import posixpath
 from pathlib import Path
@@ -65,7 +64,6 @@ def build_sarif(findings: list[dict[str, Any]], project_path: str, workspace: Pa
     rules: list[dict[str, Any]] = []
     rule_indexes: dict[str, int] = {}
     results: list[dict[str, Any]] = []
-    occurrences: dict[str, int] = {}
     lines_by_file: dict[str, list[str]] = {}
     left_out = 0
 
@@ -92,12 +90,6 @@ def build_sarif(findings: list[dict[str, Any]], project_path: str, workspace: Pa
             line = 1
         line_text = source_lines[line - 1] if source_lines else ""
 
-        # The alert follows the endpoint, not the text on its line: GitHub would otherwise hash the
-        # line, and editing a route's decorator would turn its finding into a new alert.
-        identity = "|".join([rule_id, str(finding.get("method") or "").upper(), str(finding.get("path")), uri])
-        occurrences[identity] = occurrences.get(identity, 0) + 1
-        fingerprint = f"{hashlib.sha256(identity.encode('utf-8')).hexdigest()[:16]}:{occurrences[identity]}"
-
         results.append({
             "ruleId": rule_id,
             "ruleIndex": rule_indexes[rule_id],
@@ -114,7 +106,8 @@ def build_sarif(findings: list[dict[str, Any]], project_path: str, workspace: Pa
                     },
                 },
             }],
-            "partialFingerprints": {"primaryLocationLineHash": fingerprint},
+            # No partialFingerprints: upload-sarif hashes the line itself, and GitHub tracked alerts by
+            # that line even when the file carried an endpoint-based fingerprint.
         })
 
     log = {

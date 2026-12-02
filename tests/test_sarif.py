@@ -84,19 +84,6 @@ class BuildSarifTest(unittest.TestCase):
         self.assertEqual(left_out, 4)
         self.assertEqual(log["runs"][0]["results"], [])
 
-    def fingerprints(self, findings: list[dict[str, Any]]) -> list[str]:
-        log, _ = self.build(findings)
-        return [result["partialFingerprints"]["primaryLocationLineHash"] for result in log["runs"][0]["results"]]
-
-    def test_an_alert_keeps_its_fingerprint_when_its_route_moves(self) -> None:
-        self.assertEqual(self.fingerprints([finding(line=3)]), self.fingerprints([finding(line=4)]))
-
-    def test_findings_on_one_route_get_their_own_fingerprints(self) -> None:
-        # A route defined twice in one file gives two duplicate_route findings on the same endpoint.
-        first, second = self.fingerprints([finding(line=3), finding(line=4)])
-
-        self.assertNotEqual(first, second)
-
 
 if __name__ == "__main__":
     unittest.main()
