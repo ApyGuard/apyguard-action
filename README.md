@@ -28,7 +28,7 @@ With `sarif_file` set, `mode: pr` also writes every APIScout finding in the proj
 - On `pull_request` events the comparison, comment and threshold work as above, and the SARIF file is written too.
 - On `push`, `schedule` and `workflow_dispatch` events the action only writes the SARIF file: it does not compare, comment or fail on findings. Run it on pushes to your default branch: code scanning compares each pull request with that analysis and marks only the alerts the pull request introduces as new.
 - High findings are uploaded as errors with a High security severity, Medium findings as warnings, Low findings as notes. By default code scanning fails a pull request's check on new High alerts; your repository settings can change that.
-- An alert stays the same alert while its endpoint keeps its method and path, even when the route moves to another line.
+- GitHub tracks an alert by the text of its route's line: the alert stays the same when the route moves to another line, and becomes a new one when that line is edited.
 
 ```yaml
 on:
