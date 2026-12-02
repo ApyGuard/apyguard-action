@@ -30,6 +30,11 @@ class ReadInputsTest(unittest.TestCase):
     def test_pr_mode_needs_no_api_key(self) -> None:
         self.assertEqual(read_inputs({"INPUT_MODE": "pr"}).mode, "pr")
 
+    def test_sarif_file_is_refused_in_scan_mode(self) -> None:
+        with self.assertRaises(InputError) as raised:
+            read_inputs({**SCAN, "INPUT_SARIF_FILE": "apyguard.sarif"})
+        self.assertIn("sarif_file", str(raised.exception))
+
     def test_rejects_unknown_mode(self) -> None:
         with self.assertRaises(InputError) as raised:
             read_inputs({**SCAN, "INPUT_MODE": "deploy"})

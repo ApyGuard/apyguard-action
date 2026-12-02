@@ -21,6 +21,43 @@ Nothing is sent to ApyGuard in this mode: the code and the documents built from 
 
 APIScout reads Django, Express, FastAPI, Flask, NestJS, oRPC and Spring Boot (Java) projects.
 
+### GitHub code scanning (`sarif_file`)
+
+With `sarif_file` set, `mode: pr` also writes every APIScout finding in the project, not only those on changed endpoints, to that file as SARIF. Each finding points to the line where its route is declared. Upload the file with `github/codeql-action/upload-sarif`:
+
+- On `pull_request` events the comparison, comment and threshold work as above, and the SARIF file is written too.
+- On `push`, `schedule` and `workflow_dispatch` events the action only writes the SARIF file: it does not compare, comment or fail on findings. Run it on pushes to your default branch: code scanning compares each pull request with that analysis and marks only the alerts the pull request introduces as new.
+- High findings are uploaded as errors with a High security severity, Medium findings as warnings, Low findings as notes. By default code scanning fails a pull request's check on new High alerts; your repository settings can change that.
+- An alert stays the same alert while its endpoint keeps its method and path, even when the route moves to another line.
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  api-findings:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write       # The pull request comment
+      security-events: write     # The SARIF upload
+      actions: read              # The SARIF upload, in private repositories
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ApyGuard/apyguard-action@v2
+        with:
+          mode: pr
+          sarif_file: apyguard.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        # Runs after the ApyGuard step fails the job on findings too; skipped when no file was written.
+        if: ${{ !cancelled() && hashFiles('apyguard.sarif') != '' }}
+        with:
+          sarif_file: apyguard.sarif
+          category: apyguard-apiscout   # Use one category per project_path in a monorepo
+```
+
 ### `mode: scan`
 
 1. The action calls ApyGuard's API to start the scan task you created for CI/CD.
@@ -35,6 +72,7 @@ APIScout reads Django, Express, FastAPI, Flask, NestJS, oRPC and Spring Boot (Ja
 - A Linux X64 runner (`ubuntu-latest`).
 - `actions/checkout` before this action, without `ref:` so the pull request's merge commit is checked out, and with `persist-credentials` left on (its default) so the action can fetch the base commit.
 - `pull-requests: write` permission to comment. On pull requests from forks the token is read-only: the action then warns and the report stays in the job summary.
+- For code scanning: `security-events: write` (and `actions: read` in private repositories) for the upload step. Code scanning in private and internal repositories needs GitHub Code Security or GitHub Advanced Security.
 
 `mode: scan`
 - An **ApyGuard account** with active subscription.
@@ -90,7 +128,7 @@ The whole workflow is in [examples/apyguard.yml](examples/apyguard.yml).
 - **Rate limiting**: Scans can be request-intensive; consider relaxing rate limits during scan windows.
 
 ## Permissions
-`mode: scan` only calls the ApyGuard API and needs no GitHub token permissions. `mode: pr` needs `pull-requests: write` to comment; keep the rest of the token's permissions minimal.
+`mode: scan` only calls the ApyGuard API and needs no GitHub token permissions. `mode: pr` needs `pull-requests: write` to comment, and the SARIF upload step needs `security-events: write`; keep the rest of the token's permissions minimal.
 
 ## Inputs
 
@@ -104,6 +142,7 @@ The whole workflow is in [examples/apyguard.yml](examples/apyguard.yml).
 | project_path | No | pr mode: folder of the API project, relative to the repository root (default `.`) |
 | github_token | No | pr mode: token that comments on the pull request (default `github.token`) |
 | timeout_minutes | No | scan mode: how long to wait for the scan (default `120`) |
+| sarif_file | No | pr mode: file to write the project's APIScout findings to as SARIF, relative to the workspace. Required on `push`, `schedule` and `workflow_dispatch` events (default: none) |
 
 ## Outputs
 
