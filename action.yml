@@ -54,7 +54,7 @@ runs:
     - if: inputs.mode == 'pr'
       shell: bash
       # The engine and its dependency come from vendor/ only, so the step needs no package index.
-      run: python -P -m pip install --disable-pip-version-check --quiet --no-index --find-links "$GITHUB_ACTION_PATH/vendor" "$GITHUB_ACTION_PATH/vendor/apyguard_engine-1.0.15-cp313-cp313-manylinux_2_28_x86_64.whl"
+      run: python -P -m pip install --disable-pip-version-check --quiet --no-index --find-links "$GITHUB_ACTION_PATH/vendor" "$GITHUB_ACTION_PATH/vendor/apyguard_engine-1.0.16-cp313-cp313-manylinux_2_28_x86_64.whl"
     - id: run
       shell: bash
       run: python -P -m apyguard_action
