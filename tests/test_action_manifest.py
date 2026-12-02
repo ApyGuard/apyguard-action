@@ -15,6 +15,7 @@ INPUTS = {
     "project_path",
     "github_token",
     "timeout_minutes",
+    "sarif_file",
 }
 
 

@@ -28,6 +28,7 @@ class ActionInputs:
     project_path: str
     github_token: str | None
     timeout_minutes: int
+    sarif_file: str | None = None
 
 
 def read_inputs(env: Mapping[str, str]) -> ActionInputs:
@@ -61,6 +62,8 @@ def read_inputs(env: Mapping[str, str]) -> ActionInputs:
             raise InputError("api_key is required in scan mode.")
         if task_id is None:
             raise InputError("task_id is required in scan mode.")
+        if value("SARIF_FILE") is not None:
+            raise InputError("sarif_file applies to pr mode only; scan mode does not write SARIF.")
 
     return ActionInputs(
         mode=mode,
@@ -71,4 +74,5 @@ def read_inputs(env: Mapping[str, str]) -> ActionInputs:
         project_path=value("PROJECT_PATH", "."),
         github_token=value("GITHUB_TOKEN"),
         timeout_minutes=timeout_minutes,
+        sarif_file=value("SARIF_FILE"),
     )

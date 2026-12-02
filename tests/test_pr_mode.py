@@ -42,12 +42,14 @@ class Pipeline:
     def __init__(self, test: unittest.TestCase, head_paths: dict | None = None, findings: list | None = None,
                  project_path: str = ".", runner_os: str = "Linux", event: str = "pull_request",
                  comment_error: HttpError | None = None, threshold: str = "Medium",
-                 list_error: HttpError | None = None, checked_out: str = MERGE_SHA) -> None:
+                 list_error: HttpError | None = None, checked_out: str = MERGE_SHA,
+                 sarif_file: str = "") -> None:
         temp = tempfile.TemporaryDirectory()
         test.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.workspace = root / "workspace"
-        (self.workspace / project_path).mkdir(parents=True, exist_ok=True)
+        (self.workspace / project_path / "app").mkdir(parents=True, exist_ok=True)
+        (self.workspace / project_path / "app/orders.py").write_text("@router.post('/orders')\n")
         (root / "runner").mkdir()
         event_path = root / "event.json"
         event_path.write_text(json.dumps({"pull_request": {"number": 7, "base": {"sha": SHA}}}))
@@ -71,6 +73,7 @@ class Pipeline:
             "INPUT_GITHUB_TOKEN": "token-1",
             "INPUT_PROJECT_PATH": project_path,
             "INPUT_SEVERITY_THRESHOLD": threshold,
+            "INPUT_SARIF_FILE": sarif_file,
         })
         self.head_document = {
             "paths": HEAD_PATHS if head_paths is None else head_paths,
@@ -188,9 +191,39 @@ class RunPrModeTest(unittest.TestCase):
 
         self.assertIn("Linux", str(raised.exception))
 
-    def test_rejects_push_events(self) -> None:
+    def test_pull_request_writes_every_finding_of_the_project_to_sarif(self) -> None:
+        untouched = {**finding("low"), "path": "/health", "method": "GET"}
+        pipeline = Pipeline(self, findings=[finding("low"), untouched], sarif_file="reports/apyguard.sarif")
+
+        code, _ = pipeline.start()
+
+        self.assertEqual(code, 0)
+        sarif = json.loads((pipeline.workspace / "reports/apyguard.sarif").read_text())
+        self.assertEqual(len(sarif["runs"][0]["results"]), 2)
+        self.assertIn("Findings on these endpoints (1)", pipeline.comments[0]["body"])
+
+    def test_push_writes_sarif_without_comparing_commenting_or_failing(self) -> None:
+        pipeline = Pipeline(self, event="push", findings=[finding("high")], sarif_file="apyguard.sarif")
+
+        code, _ = pipeline.start()
+
+        self.assertEqual(code, 0)
+        sarif = json.loads((pipeline.workspace / "apyguard.sarif").read_text())
+        self.assertEqual(len(sarif["runs"][0]["results"]), 1)
+        self.assertFalse(pipeline.run.ran("compare"))
+        self.assertFalse(pipeline.run.ran("worktree"))
+        self.assertEqual(pipeline.comments, [])
+        self.assertIn("apyguard.sarif", pipeline.summary.read_text())
+
+    def test_push_without_sarif_file_is_refused(self) -> None:
         with self.assertRaises(InputError) as raised:
             Pipeline(self, event="push").start()
+
+        self.assertIn("sarif_file", str(raised.exception))
+
+    def test_rejects_events_that_neither_compare_nor_write_sarif(self) -> None:
+        with self.assertRaises(InputError) as raised:
+            Pipeline(self, event="issue_comment", sarif_file="apyguard.sarif").start()
 
         self.assertIn("pull_request", str(raised.exception))
 

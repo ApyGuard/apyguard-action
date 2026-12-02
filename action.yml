@@ -2,7 +2,7 @@ name: 'ApyGuard API Security Scanner'
 description: 'Report the API changes a pull request makes, or run an ApyGuard scan task, in your CI/CD pipeline'
 inputs:
   mode:
-    description: 'pr reports the endpoints a pull request adds or changes and the APIScout findings on them; scan runs an ApyGuard CI/CD scan task'
+    description: 'pr reports the endpoints a pull request adds or changes and the APIScout findings on them (and on push, schedule and workflow_dispatch events only writes sarif_file); scan runs an ApyGuard CI/CD scan task'
     required: false
     default: 'scan'
   api_key:
@@ -31,6 +31,10 @@ inputs:
     description: 'How long scan mode waits for the scan to finish'
     required: false
     default: '120'
+  sarif_file:
+    description: 'pr mode: file to write the project''s APIScout findings to as SARIF, for github/codeql-action/upload-sarif; relative to the workspace. Empty writes none'
+    required: false
+    default: ''
 outputs:
   changed_endpoint_count:
     description: 'pr mode: endpoints the pull request adds or changes'
@@ -66,3 +70,4 @@ runs:
         INPUT_PROJECT_PATH: ${{ inputs.project_path }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
         INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif_file }}
